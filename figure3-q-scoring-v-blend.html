@@ -1,0 +1,203 @@
+
+<h2 class="sr-only">Interactive diagram showing how Q of every token scores against K of every token, then V is blended using those scores to produce an enriched output vector. Click any token to see its attention pattern.</h2>
+
+<style>
+  * { box-sizing: border-box; }
+  .wrap { padding: 1rem 0; font-family: var(--font-sans); }
+  .section-label { font-size: 11px; color: var(--color-text-tertiary); margin-bottom: 6px; }
+  .token-row { display: flex; gap: 6px; margin-bottom: 4px; }
+  .tok { width: 72px; height: 40px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 0.5px solid var(--color-border-tertiary); background: var(--color-background-secondary); transition: all .15s; flex-shrink: 0; }
+  .tok:hover { border-color: var(--color-border-secondary); }
+  .tok.active { background: #EEEDFE; border: 1.5px solid #7F77DD; }
+  .tok.active .tok-name { color: #3C3489; font-weight: 500; }
+  .tok.active .tok-label { color: #7F77DD; }
+  .tok-name { font-size: 13px; color: var(--color-text-primary); }
+  .tok-label { font-size: 10px; color: var(--color-text-tertiary); margin-top: 1px; }
+  .matrix-row { display: flex; gap: 6px; margin-bottom: 4px; align-items: center; }
+  .mat-label { width: 20px; font-size: 11px; color: var(--color-text-tertiary); text-align: right; flex-shrink: 0; }
+  .score-cell { width: 72px; height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-family: var(--font-mono); transition: all .2s; border: 0.5px solid transparent; flex-shrink: 0; }
+  .v-cell { width: 72px; height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-family: var(--font-mono); border: 0.5px solid var(--color-border-tertiary); background: var(--color-background-secondary); flex-shrink: 0; color: var(--color-text-secondary); }
+  .out-box { margin-top: 10px; padding: 10px 14px; border-radius: 8px; background: #EEEDFE; border: 1px solid #AFA9EC; font-size: 12px; color: #3C3489; line-height: 1.7; font-family: var(--font-mono); }
+  .divider { height: 0.5px; background: var(--color-border-tertiary); margin: 14px 0; }
+  .legend { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+  .leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--color-text-secondary); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .instruction { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 10px; }
+  .arrow-col { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 4px; }
+  .arrow-col svg { overflow: visible; }
+</style>
+
+<div class="wrap">
+
+<p class="instruction">Click any token to see its Q scoring against all K rows, then watch V blend into the enriched output.</p>
+
+<div class="section-label">token row — all 7 tokens</div>
+<div class="token-row" id="tok-row"></div>
+
+<div class="divider"></div>
+
+<div class="section-label">Q["<span id="active-name">France</span>"] scored against every K row &nbsp;·&nbsp; softmax weights</div>
+<div id="score-rows"></div>
+
+<div class="divider"></div>
+
+<div class="section-label">weighted blend of V rows → enriched output["<span id="active-name2">France</span>"]</div>
+<div id="v-rows"></div>
+
+<div class="out-box" id="out-box"></div>
+
+<div class="legend">
+  <div class="leg"><div class="leg-dot" style="background:#7F77DD"></div>active query token (Q)</div>
+  <div class="leg"><div class="leg-dot" style="background:#1D9E75"></div>high attention weight</div>
+  <div class="leg"><div class="leg-dot" style="background:#D3D1C7"></div>low attention weight</div>
+</div>
+
+</div>
+
+<script>
+const tokens = ['What','is','the','capital','of','France','?'];
+const positions = [0,1,2,3,4,5,6];
+
+const weights = {
+  'What':    [0.45, 0.08, 0.06, 0.12, 0.05, 0.14, 0.10],
+  'is':      [0.12, 0.38, 0.10, 0.18, 0.08, 0.09, 0.05],
+  'the':     [0.08, 0.10, 0.35, 0.22, 0.12, 0.08, 0.05],
+  'capital': [0.06, 0.07, 0.09, 0.30, 0.11, 0.28, 0.09],
+  'of':      [0.07, 0.08, 0.10, 0.28, 0.32, 0.11, 0.04],
+  'France':  [0.02, 0.03, 0.04, 0.72, 0.07, 0.12, null],
+  '?':       [0.05, 0.03, 0.04, 0.38, 0.06, 0.41, 0.03],
+};
+
+const descriptions = {
+  'What':    '"What" is a question word — it attends strongly to itself and to the predicate "is".',
+  'is':      '"is" attends mostly to itself and to "capital" — it links subject to predicate.',
+  'the':     '"the" attends to "capital" as the noun it is introducing.',
+  'capital': '"capital" splits attention between "France" and itself — it already knows the geographic context.',
+  'of':      '"of" attends to "capital" and "France" — it is the connective tissue between them.',
+  'France':  '"France" (token 6) attends strongly to "capital" (72%). Cannot see "?" — causal mask applied.',
+  '?':       '"?" sees all 7 tokens. It attends most to "France" (41%) and "capital" (38%) — exactly the information needed to predict "Paris".',
+};
+
+let active = 5;
+
+function getColor(w) {
+  if (w === null) return '#F0997B';
+  if (w >= 0.35) return '#1D9E75';
+  if (w >= 0.15) return '#5DCAA5';
+  if (w >= 0.06) return '#9FE1CB';
+  return '#D3D1C7';
+}
+
+function getTextColor(w) {
+  if (w === null) return '#712B13';
+  if (w >= 0.35) return '#085041';
+  if (w >= 0.15) return '#085041';
+  if (w >= 0.06) return '#0F6E56';
+  return '#5F5E5A';
+}
+
+function render() {
+  const name = tokens[active];
+  document.getElementById('active-name').textContent = name;
+  document.getElementById('active-name2').textContent = name;
+
+  const tokRow = document.getElementById('tok-row');
+  tokRow.innerHTML = '';
+  tokens.forEach((t, i) => {
+    const el = document.createElement('div');
+    el.className = 'tok' + (i === active ? ' active' : '');
+    el.innerHTML = `<span class="tok-name">${t}</span><span class="tok-label">Q[${i}]</span>`;
+    el.onclick = () => { active = i; render(); };
+    tokRow.appendChild(el);
+  });
+
+  const scoreRows = document.getElementById('score-rows');
+  scoreRows.innerHTML = '';
+  const ws = weights[name];
+  const row = document.createElement('div');
+  row.className = 'matrix-row';
+  const lbl = document.createElement('div');
+  lbl.className = 'mat-label';
+  lbl.textContent = 'K→';
+  row.appendChild(lbl);
+  tokens.forEach((t, j) => {
+    const w = ws[j];
+    const cell = document.createElement('div');
+    cell.className = 'score-cell';
+    if (w === null) {
+      cell.style.background = '#FAECE7';
+      cell.style.borderColor = '#F0997B';
+      cell.style.color = '#712B13';
+      cell.textContent = 'masked';
+      cell.style.fontSize = '10px';
+    } else {
+      cell.style.background = getColor(w) + '33';
+      cell.style.borderColor = getColor(w);
+      cell.style.color = getTextColor(w);
+      cell.textContent = w.toFixed(2);
+    }
+    const wrap = document.createElement('div');
+    wrap.style.display = 'flex';
+    wrap.style.flexDirection = 'column';
+    wrap.style.alignItems = 'center';
+    wrap.style.gap = '2px';
+    const klbl = document.createElement('div');
+    klbl.style.fontSize = '10px';
+    klbl.style.color = 'var(--color-text-tertiary)';
+    klbl.textContent = t;
+    wrap.appendChild(cell);
+    wrap.appendChild(klbl);
+    row.appendChild(wrap);
+  });
+  scoreRows.appendChild(row);
+
+  const vRows = document.getElementById('v-rows');
+  vRows.innerHTML = '';
+  const vRow = document.createElement('div');
+  vRow.className = 'matrix-row';
+  const vlbl = document.createElement('div');
+  vlbl.className = 'mat-label';
+  vlbl.textContent = 'V→';
+  vRow.appendChild(vlbl);
+  tokens.forEach((t, j) => {
+    const w = ws[j];
+    const cell = document.createElement('div');
+    cell.className = 'v-cell';
+    if (w === null) {
+      cell.style.opacity = '0.2';
+      cell.textContent = 'V[' + t + ']';
+    } else {
+      cell.style.borderColor = getColor(w);
+      cell.style.background = getColor(w) + '22';
+      cell.style.color = getTextColor(w);
+      cell.textContent = 'V[' + t + ']';
+      cell.style.fontWeight = w >= 0.35 ? '500' : '400';
+    }
+    const wrap = document.createElement('div');
+    wrap.style.display = 'flex';
+    wrap.style.flexDirection = 'column';
+    wrap.style.alignItems = 'center';
+    wrap.style.gap = '2px';
+    const wlbl = document.createElement('div');
+    wlbl.style.fontSize = '10px';
+    wlbl.style.color = getTextColor(w);
+    wlbl.textContent = w !== null ? (w * 100).toFixed(0) + '%' : 'masked';
+    wrap.appendChild(cell);
+    wrap.appendChild(wlbl);
+    vRow.appendChild(wrap);
+  });
+  vRows.appendChild(vRow);
+
+  const parts = tokens.map((t, j) => {
+    const w = ws[j];
+    if (w === null) return null;
+    return w.toFixed(2) + ' × V["' + t + '"]';
+  }).filter(Boolean);
+
+  document.getElementById('out-box').innerHTML =
+    'output["' + name + '"] =\n  ' + parts.join('\n+ ') +
+    '\n\n' + descriptions[name];
+}
+
+render();
+</script>

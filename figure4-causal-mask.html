@@ -1,0 +1,127 @@
+
+<h2 class="sr-only">Interactive causal mask diagram showing the 7x7 score matrix, where upper triangle positions are masked to negative infinity and become zero after softmax. Click any token row to see which tokens it can attend to.</h2>
+
+<style>
+  .cm-wrap { padding: 1rem 0; font-family: var(--font-sans); }
+  .cm-instruction { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 12px; }
+  .cm-grid { display: inline-grid; gap: 3px; }
+  .cm-cell { width: 62px; height: 36px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-family: var(--font-mono); border: 0.5px solid transparent; transition: all .15s; cursor: default; }
+  .cm-cell.header { background: none; border: none; font-family: var(--font-sans); font-size: 11px; color: var(--color-text-tertiary); cursor: default; }
+  .cm-cell.row-header { background: none; border: none; font-family: var(--font-sans); font-size: 11px; color: var(--color-text-tertiary); text-align: right; justify-content: flex-end; padding-right: 4px; cursor: pointer; border-radius: 4px; }
+  .cm-cell.row-header:hover { background: var(--color-background-secondary); color: var(--color-text-primary); }
+  .cm-cell.row-header.active { background: #EEEDFE; color: #3C3489; font-weight: 500; }
+  .cm-cell.allowed { background: #E1F5EE; border-color: #5DCAA5; color: #085041; }
+  .cm-cell.allowed.active-row { background: #1D9E75; border-color: #0F6E56; color: #E1F5EE; font-weight: 500; }
+  .cm-cell.masked { background: #FAECE7; border-color: #F0997B; color: #993C1D; font-size: 10px; }
+  .cm-cell.inactive { background: var(--color-background-secondary); border-color: var(--color-border-tertiary); color: var(--color-text-tertiary); }
+  .cm-legend { display: flex; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+  .cm-leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--color-text-secondary); }
+  .cm-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .cm-footer { margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); font-size: 12px; color: var(--color-text-secondary); line-height: 1.6; }
+  .cm-footer strong { color: var(--color-text-primary); font-weight: 500; }
+  .step-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .step-pill { padding: 4px 10px; border-radius: 20px; font-size: 11px; border: 0.5px solid var(--color-border-tertiary); color: var(--color-text-secondary); background: var(--color-background-secondary); }
+  .step-pill.active { background: #EEEDFE; border-color: #AFA9EC; color: #3C3489; font-weight: 500; }
+</style>
+
+<div class="cm-wrap">
+  <p class="cm-instruction">Click any token row to highlight what it can and cannot attend to.</p>
+  <div class="cm-grid" id="grid"></div>
+
+  <div class="cm-legend">
+    <div class="cm-leg"><div class="cm-dot" style="background:#1D9E75"></div>active query token</div>
+    <div class="cm-leg"><div class="cm-dot" style="background:#9FE1CB"></div>can attend — score kept</div>
+    <div class="cm-leg"><div class="cm-dot" style="background:#F0997B"></div>masked → -∞ → 0 after softmax</div>
+    <div class="cm-leg"><div class="cm-dot" style="background:#D3D1C7"></div>other rows (dimmed)</div>
+  </div>
+
+  <div class="cm-footer" id="footer"></div>
+
+  <div class="step-row">
+    <div class="step-pill">Step 1: Q, K, V computed independently</div>
+    <div class="step-pill active">Step 2-3: score matrix + mask applied here</div>
+    <div class="step-pill">Step 4: softmax (-∞ → 0)</div>
+    <div class="step-pill">Step 5: blend V with masked weights</div>
+  </div>
+</div>
+
+<script>
+const tokens = ['What','is','the','capital','of','France','?'];
+const N = tokens.length;
+let activeRow = 5;
+
+const descriptions = [
+  '"What" (position 0) can only attend to itself. It is the first token — nothing came before it.',
+  '"is" (position 1) can attend to What and itself. It cannot see the, capital, of, France, or ?.',
+  '"the" (position 2) can attend to 3 tokens. It cannot see capital, of, France, or ?.',
+  '"capital" (position 3) can attend to 4 tokens. It cannot see of, France, or ?.',
+  '"of" (position 4) can attend to 5 tokens. It cannot see France or ?.',
+  '"France" (position 5) can attend to 6 tokens. It cannot see ? — that position is masked to -∞, which softmax converts to exactly 0. V["?"] contributes nothing to France\'s output.',
+  '"?" (position 6) is the last token. It can attend to all 7 tokens — no masking needed. This is why ? produces the richest output vector and drives the prediction.',
+];
+
+function render() {
+  const grid = document.getElementById('grid');
+  grid.style.gridTemplateColumns = `80px repeat(${N}, 62px)`;
+  grid.innerHTML = '';
+
+  const cornerCell = document.createElement('div');
+  cornerCell.className = 'cm-cell header';
+  cornerCell.textContent = 'Q \\ K →';
+  grid.appendChild(cornerCell);
+
+  tokens.forEach(t => {
+    const h = document.createElement('div');
+    h.className = 'cm-cell header';
+    h.textContent = t;
+    grid.appendChild(h);
+  });
+
+  tokens.forEach((rowTok, i) => {
+    const rh = document.createElement('div');
+    rh.className = 'cm-cell row-header' + (i === activeRow ? ' active' : '');
+    rh.textContent = rowTok;
+    rh.onclick = () => { activeRow = i; render(); };
+    grid.appendChild(rh);
+
+    tokens.forEach((colTok, j) => {
+      const cell = document.createElement('div');
+      const isMasked = j > i;
+      const isActiveRow = i === activeRow;
+
+      if (isActiveRow) {
+        if (isMasked) {
+          cell.className = 'cm-cell masked';
+          cell.textContent = '-∞';
+        } else if (i === j) {
+          cell.className = 'cm-cell allowed active-row';
+          cell.textContent = 'self';
+        } else {
+          cell.className = 'cm-cell allowed';
+          cell.textContent = 'score';
+        }
+      } else {
+        if (isMasked) {
+          cell.className = 'cm-cell masked';
+          cell.style.opacity = '0.35';
+          cell.textContent = '-∞';
+        } else {
+          cell.className = 'cm-cell inactive';
+          cell.textContent = i === j ? 'self' : 'score';
+        }
+      }
+      grid.appendChild(cell);
+    });
+  });
+
+  const canSee = activeRow + 1;
+  const masked = N - canSee;
+  document.getElementById('footer').innerHTML =
+    `<strong>${tokens[activeRow]}</strong> (position ${activeRow}) &nbsp;·&nbsp; ` +
+    `can attend to <strong>${canSee} token${canSee > 1 ? 's' : ''}</strong> &nbsp;·&nbsp; ` +
+    `<strong>${masked} position${masked !== 1 ? 's' : ''} masked</strong> to -∞ → 0 after softmax<br><br>` +
+    descriptions[activeRow];
+}
+
+render();
+</script>

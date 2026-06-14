@@ -1,0 +1,145 @@
+
+<h2 class="sr-only">Interactive prediction head visualization. After 32 transformer layers, one vector per token remains. Click any token row to see what its vector predicts. Only h of the question mark token reaches the prediction head and outputs Paris at 71.3%.</h2>
+
+<style>
+  * { box-sizing:border-box; }
+  .wrap { padding:1rem 0; font-family:var(--font-sans); }
+  .section-lbl { font-size:11px; color:var(--color-text-tertiary); margin-bottom:8px; }
+  .tok-grid { display:flex; flex-direction:column; gap:4px; margin-bottom:16px; }
+  .tok-row { display:flex; align-items:center; gap:12px; padding:8px 12px; border-radius:8px; border:0.5px solid var(--color-border-tertiary); background:var(--color-background-secondary); cursor:pointer; transition:all .15s; }
+  .tok-row:hover { border-color:var(--color-border-secondary); }
+  .tok-row.active { background:#EEEDFE; border:1.5px solid #7F77DD; }
+  .tok-row.active .tok-id { color:#3C3489; font-weight:500; }
+  .tok-row.active .tok-desc { color:#534AB7; }
+  .tok-id { width:80px; font-size:12px; font-family:var(--font-mono); color:var(--color-text-primary); flex-shrink:0; }
+  .tok-desc { flex:1; font-size:12px; color:var(--color-text-secondary); }
+  .tok-badge { font-size:10px; padding:3px 10px; border-radius:20px; flex-shrink:0; font-family:var(--font-sans); }
+  .badge-used { background:#EEEDFE; color:#3C3489; border:0.5px solid #AFA9EC; }
+  .badge-disc { background:var(--color-background-secondary); color:var(--color-text-tertiary); border:0.5px solid var(--color-border-tertiary); }
+  .divider { height:0.5px; background:var(--color-border-tertiary); margin:14px 0; }
+  .formula-box { padding:12px 16px; border-radius:8px; background:var(--color-background-secondary); border:0.5px solid var(--color-border-tertiary); font-size:12px; font-family:var(--font-mono); color:var(--color-text-secondary); line-height:1.9; margin-bottom:14px; }
+  .formula-box span { color:var(--color-text-primary); font-weight:500; }
+  .prob-lbl { font-size:11px; color:var(--color-text-tertiary); margin-bottom:8px; }
+  .prob-rows { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+  .prob-row { display:flex; align-items:center; gap:10px; }
+  .prob-tok { width:72px; font-size:12px; font-family:var(--font-mono); color:var(--color-text-secondary); flex-shrink:0; }
+  .prob-track { flex:1; height:28px; background:var(--color-background-secondary); border-radius:6px; overflow:hidden; border:0.5px solid var(--color-border-tertiary); }
+  .prob-fill { height:100%; border-radius:6px; display:flex; align-items:center; padding-left:8px; transition:width .45s cubic-bezier(.4,0,.2,1); }
+  .prob-val { font-size:11px; font-family:var(--font-mono); font-weight:500; }
+  .prob-note { width:148px; font-size:11px; color:var(--color-text-tertiary); flex-shrink:0; font-family:var(--font-sans); }
+  .next-pill { display:inline-block; margin-bottom:14px; padding:7px 18px; border-radius:20px; font-size:13px; font-weight:500; font-family:var(--font-sans); transition:all .2s; }
+  .info-box { padding:10px 14px; border-radius:8px; background:var(--color-background-secondary); border:0.5px solid var(--color-border-tertiary); font-size:12px; color:var(--color-text-secondary); font-family:var(--font-sans); line-height:1.7; }
+</style>
+
+<div class="wrap">
+
+<div class="section-lbl">after layer 32 — one final vector per token — click any row</div>
+<div class="tok-grid" id="tok-grid"></div>
+
+<div class="divider"></div>
+
+<div class="formula-box">
+  <span>logits</span> = h["<span id="f-tok">?</span>"] @ W_U &nbsp;&nbsp;[4096] · [4096 × 50000] = [50000]<br>
+  <span>probs &nbsp;</span>= softmax(logits) &nbsp;&nbsp;one probability per vocabulary word<br>
+  <span>next &nbsp;&nbsp;</span>= argmax(probs) &nbsp;&nbsp;greedy: pick the highest
+</div>
+
+<div class="prob-lbl" id="prob-lbl">top predictions from h["?"] → W_U → softmax</div>
+<div class="prob-rows" id="prob-rows"></div>
+
+<div id="next-pill" class="next-pill"></div>
+
+<div class="info-box" id="info-box"></div>
+
+</div>
+
+<script>
+const tokens = ['What','is','the','capital','of','France','?'];
+
+const desc = {
+  'What':   'enriched K and V used by "?" across 32 layers',
+  'is':     'enriched K and V used by "?" across 32 layers',
+  'the':    'enriched K and V used by "?" across 32 layers',
+  'capital':'enriched K and V — highest attended-to by "?" in final layers',
+  'of':     'enriched K and V used by "?" across 32 layers',
+  'France': 'enriched K and V — highest attended-to by "?" in final layers',
+  '?':      'only this vector is passed to the prediction head',
+};
+
+const preds = {
+  'What':   [{t:'"What"',   p:62.1, n:'predicts itself — sees nothing'},{t:'"is"',    p:18.4, n:''},{t:'"the"',   p:8.2, n:''},{t:'"a"',     p:4.1, n:''}],
+  'is':     [{t:'"the"',    p:44.2, n:'predicts article after verb'},{t:'"a"',     p:28.1, n:''},{t:'"not"',   p:9.4, n:''},{t:'"Paris"', p:3.1, n:''}],
+  'the':    [{t:'"capital"',p:51.3, n:'context partially absorbed'},{t:'"city"',   p:22.1, n:''},{t:'"main"',  p:8.4, n:''},{t:'"largest"',p:6.2,n:''}],
+  'capital':[{t:'"of"',     p:58.7, n:'grammatical completion'},{t:'"city"',   p:18.3, n:''},{t:'"is"',    p:9.1, n:''},{t:'"and"',   p:4.2, n:''}],
+  'of':     [{t:'"France"', p:71.4, n:'context from capital + France'},{t:'"Europe"',p:10.2, n:''},{t:'"the"',   p:6.1, n:''},{t:'"Paris"', p:4.8, n:''}],
+  'France': [{t:'"."',      p:44.1, n:'sentence completion'},{t:'"?"',      p:22.3, n:''},{t:'"is"',    p:14.2, n:''},{t:'"and"',   p:6.1, n:''}],
+  '?':      [{t:'"Paris"',  p:71.3, n:'correct — dominant'},{t:'"Lyon"',   p:8.2,  n:'another French city'},{t:'"France"', p:4.1, n:'context repetition'},{t:'"the"',   p:3.7, n:'common function word'}],
+};
+
+const infos = {
+  'What':   'h["What"] sees only itself — it attended to nothing before it. Its prediction is shallow: mostly "What" again or common follow-up words.',
+  'is':     'h["is"] attended to "What" and itself. It predicts function words like "the" or "a" — grammatically plausible but context-free.',
+  'the':    'h["the"] sees "capital" coming and predicts it with 51% confidence. Even the article absorbed partial question structure.',
+  'capital':'h["capital"] predicts "of" with 58% — it knows it is followed by a prepositional phrase. "France" is still in its future, masked.',
+  'of':     'h["of"] absorbed "capital" and predicts "France" at 71% — almost as confident as "?". The prepositional structure locks the answer in.',
+  'France': 'h["France"] predicts sentence-ending punctuation. It cannot see "?" — causal mask blocks it. Its prediction is about completion, not answering.',
+  '?':      'h["?"] attended to all 7 tokens across 32 layers. It holds the full question meaning. Projecting through W_U produces 50,000 scores — 71.3% lands on "Paris." This is the only vector that reaches the prediction head.',
+};
+
+let active = '?';
+
+function getColor(p, isTop) {
+  if (isTop) return { fill:'#7F77DD', text:'#3C3489' };
+  if (p >= 15) return { fill:'#AFA9EC', text:'#3C3489' };
+  if (p >= 5)  return { fill:'#D3D1C7', text:'#444441' };
+  return { fill:'#E8E6DF', text:'#5F5E5A' };
+}
+
+function render() {
+  document.getElementById('f-tok').textContent = active;
+  document.getElementById('prob-lbl').textContent = `top predictions from h["${active}"] → W_U → softmax`;
+
+  const grid = document.getElementById('tok-grid');
+  grid.innerHTML = '';
+  tokens.forEach(t => {
+    const isActive = t === active;
+    const isUsed = t === '?';
+    const row = document.createElement('div');
+    row.className = 'tok-row' + (isActive ? ' active' : '');
+    row.onclick = () => { active = t; render(); };
+    row.innerHTML = `
+      <div class="tok-id">h["${t}"]</div>
+      <div class="tok-desc">${desc[t]}</div>
+      <div class="tok-badge ${isUsed ? 'badge-used' : 'badge-disc'}">${isUsed ? 'prediction head' : 'discarded'}</div>`;
+    grid.appendChild(row);
+  });
+
+  const probRows = document.getElementById('prob-rows');
+  probRows.innerHTML = '';
+  preds[active].forEach((p, i) => {
+    const col = getColor(p.p, i === 0);
+    const row = document.createElement('div');
+    row.className = 'prob-row';
+    row.innerHTML = `
+      <div class="prob-tok">${p.t}</div>
+      <div class="prob-track">
+        <div class="prob-fill" style="width:${Math.max(p.p,3)}%;background:${col.fill}">
+          <span class="prob-val" style="color:${col.text}">${p.p}%</span>
+        </div>
+      </div>
+      <div class="prob-note">${p.n}</div>`;
+    probRows.appendChild(row);
+  });
+
+  const pill = document.getElementById('next-pill');
+  const topTok = preds[active][0].t;
+  const isQ = active === '?';
+  pill.textContent = `next token: ${topTok}`;
+  pill.style.background = isQ ? '#1D9E75' : '#AFA9EC';
+  pill.style.color = isQ ? '#E1F5EE' : '#3C3489';
+
+  document.getElementById('info-box').textContent = infos[active];
+}
+
+render();
+</script>

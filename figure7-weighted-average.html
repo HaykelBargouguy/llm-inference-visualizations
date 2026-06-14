@@ -1,0 +1,160 @@
+
+<h2 class="sr-only">Interactive weighted average of V visualization. Shows how attention weights from Step 5 blend all V rows into a single output vector. Drag the slider to see how changing weights affects the blend composition.</h2>
+
+<style>
+  * { box-sizing: border-box; }
+  .wrap { padding: 1rem 0; font-family: var(--font-sans); }
+  .section-label { font-size: 11px; color: var(--color-text-tertiary); margin-bottom: 8px; }
+  .v-rows { display: flex; flex-direction: column; gap: 7px; margin-bottom: 16px; }
+  .v-row { display: flex; align-items: center; gap: 10px; }
+  .v-tok { width: 58px; font-size: 12px; color: var(--color-text-secondary); text-align: right; flex-shrink: 0; font-family: var(--font-sans); }
+  .v-track { flex: 1; height: 32px; background: var(--color-background-secondary); border-radius: 6px; overflow: hidden; border: 0.5px solid var(--color-border-tertiary); position: relative; cursor: default; }
+  .v-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; padding: 0 10px; transition: width .4s cubic-bezier(.4,0,.2,1); }
+  .v-weight { font-size: 11px; font-family: var(--font-mono); font-weight: 500; }
+  .v-name { font-size: 11px; font-family: var(--font-mono); margin-left: 6px; opacity: .7; }
+  .v-pct { width: 36px; font-size: 11px; font-family: var(--font-mono); color: var(--color-text-tertiary); text-align: right; flex-shrink: 0; }
+  .divider { height: 0.5px; background: var(--color-border-tertiary); margin: 14px 0; }
+  .output-box { border-radius: 10px; border: 1.5px solid #AFA9EC; background: #EEEDFE; padding: 14px 16px; margin-top: 4px; }
+  .out-title { font-size: 12px; font-weight: 500; color: #3C3489; margin-bottom: 8px; font-family: var(--font-sans); }
+  .out-formula { font-size: 11px; font-family: var(--font-mono); color: #534AB7; line-height: 1.9; }
+  .out-desc { font-size: 12px; color: #534AB7; margin-top: 10px; line-height: 1.6; font-family: var(--font-sans); border-top: 0.5px solid #AFA9EC; padding-top: 10px; }
+  .stacked-bar { height: 24px; border-radius: 6px; overflow: hidden; display: flex; margin-top: 12px; border: 0.5px solid var(--color-border-tertiary); }
+  .stacked-seg { height: 100%; transition: width .4s cubic-bezier(.4,0,.2,1); display: flex; align-items: center; justify-content: center; font-size: 10px; font-family: var(--font-mono); overflow: hidden; }
+  .tok-btns { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tbtn { padding: 5px 12px; border-radius: 20px; font-size: 11px; font-family: var(--font-sans); border: 0.5px solid var(--color-border-tertiary); background: var(--color-background-secondary); color: var(--color-text-secondary); cursor: pointer; transition: all .15s; }
+  .tbtn.active { background: #EEEDFE; border-color: #AFA9EC; color: #3C3489; font-weight: 500; }
+  .legend { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+  .leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--color-text-secondary); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+</style>
+
+<div class="wrap">
+  <div class="section-label">select query token to see its V blend</div>
+  <div class="tok-btns" id="tok-btns"></div>
+
+  <div class="section-label">contribution of each V row — weighted by attention score</div>
+  <div class="v-rows" id="v-rows"></div>
+
+  <div class="section-label">composition of output vector — stacked view</div>
+  <div class="stacked-bar" id="stacked"></div>
+
+  <div class="divider"></div>
+  <div class="output-box" id="output-box"></div>
+
+  <div class="legend" id="legend"></div>
+</div>
+
+<script>
+const tokens = ['What','is','the','capital','of','France','?'];
+
+const allWeights = {
+  'What':    [1.00, 0,    0,    0,    0,    0,    0   ],
+  'is':      [0.38, 0.62, 0,    0,    0,    0,    0   ],
+  'the':     [0.11, 0.14, 0.75, 0,    0,    0,    0   ],
+  'capital': [0.06, 0.07, 0.09, 0.78, 0,    0,    0   ],
+  'of':      [0.07, 0.08, 0.10, 0.44, 0.31, 0,    0   ],
+  'France':  [0.02, 0.03, 0.04, 0.72, 0.07, 0.12, 0   ],
+  '?':       [0.05, 0.03, 0.04, 0.38, 0.06, 0.41, 0.03],
+};
+
+const colors = [
+  { fill: '#D3D1C7', text: '#444441' },
+  { fill: '#D3D1C7', text: '#444441' },
+  { fill: '#D3D1C7', text: '#444441' },
+  { fill: '#7F77DD', text: '#3C3489' },
+  { fill: '#B4B2A9', text: '#444441' },
+  { fill: '#1D9E75', text: '#085041' },
+  { fill: '#B4B2A9', text: '#444441' },
+];
+
+const summaries = {
+  'What':    { formula: 'output["What"] = 1.00 · V["What"]', desc: '"What" can only see itself — its output is just its own V vector. No context absorbed yet.' },
+  'is':      { formula: 'output["is"] = 0.38·V["What"]\n             + 0.62·V["is"]', desc: '"is" blends its own V with "What". Minimal enrichment — only the question word is visible.' },
+  'the':     { formula: 'output["the"] = 0.11·V["What"] + 0.14·V["is"]\n               + 0.75·V["the"]', desc: '"the" is dominated by itself (75%). "capital" is still masked.' },
+  'capital': { formula: 'output["capital"] = 0.06·V["What"] + 0.07·V["is"]\n                  + 0.09·V["the"]  + 0.78·V["capital"]', desc: '"capital" dominates its own output (78%). "France" is still masked — it cannot yet know what capital is being asked about.' },
+  'of':      { formula: 'output["of"] = 0.07·V["What"] + 0.08·V["is"] + 0.10·V["the"]\n             + 0.44·V["capital"] + 0.31·V["of"]', desc: '"of" splits between "capital" (44%) and itself (31%). The preposition is linking to its head noun.' },
+  'France':  { formula: 'output["France"] = 0.02·V["What"] + 0.03·V["is"] + 0.04·V["the"]\n                 + 0.72·V["capital"] + 0.07·V["of"] + 0.12·V["France"]', desc: '"France" absorbs 72% of V["capital"]. Its output encodes "France as a capital-related concept." "?" is masked and contributes zero.' },
+  '?':       { formula: 'output["?"] = 0.05·V["What"] + 0.03·V["is"] + 0.04·V["the"]\n            + 0.38·V["capital"] + 0.06·V["of"] + 0.41·V["France"] + 0.03·V["?"]', desc: '"?" blends 38% of V["capital"] + 41% of V["France"] = 79% from the two most informative tokens. This single vector now encodes the full meaning of the question and drives the prediction of "Paris."' },
+};
+
+let active = '?';
+
+function render() {
+  const ws = allWeights[active];
+
+  document.getElementById('tok-btns').innerHTML = '';
+  tokens.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'tbtn' + (t === active ? ' active' : '');
+    b.textContent = t;
+    b.onclick = () => { active = t; render(); };
+    document.getElementById('tok-btns').appendChild(b);
+  });
+
+  const vRowsEl = document.getElementById('v-rows');
+  vRowsEl.innerHTML = '';
+  tokens.forEach((t, j) => {
+    const w = ws[j];
+    const row = document.createElement('div');
+    row.className = 'v-row';
+    const tokLbl = document.createElement('div');
+    tokLbl.className = 'v-tok';
+    tokLbl.textContent = t;
+    row.appendChild(tokLbl);
+    const track = document.createElement('div');
+    track.className = 'v-track';
+    const pct = Math.round(w * 100);
+    const col = colors[j];
+    if (w === 0) {
+      track.style.opacity = '0.25';
+      track.innerHTML = `<div class="v-fill" style="width:2%;background:${col.fill}"></div>`;
+    } else {
+      track.innerHTML = `<div class="v-fill" style="width:${Math.max(pct,3)}%;background:${col.fill}">
+        <span class="v-weight" style="color:${col.text}">${w.toFixed(2)}</span>
+        <span class="v-name" style="color:${col.text}">× V["${t}"]</span>
+      </div>`;
+    }
+    row.appendChild(track);
+    const pctLbl = document.createElement('div');
+    pctLbl.className = 'v-pct';
+    pctLbl.textContent = pct > 0 ? pct + '%' : '0%';
+    pctLbl.style.opacity = w === 0 ? '0.3' : '1';
+    row.appendChild(pctLbl);
+    vRowsEl.appendChild(row);
+  });
+
+  const stacked = document.getElementById('stacked');
+  stacked.innerHTML = '';
+  tokens.forEach((t, j) => {
+    const w = ws[j];
+    if (w === 0) return;
+    const seg = document.createElement('div');
+    seg.className = 'stacked-seg';
+    const pct = Math.round(w * 100);
+    seg.style.width = pct + '%';
+    seg.style.background = colors[j].fill;
+    seg.style.color = colors[j].text;
+    seg.textContent = pct >= 8 ? t : '';
+    stacked.appendChild(seg);
+  });
+
+  const s = summaries[active];
+  document.getElementById('output-box').innerHTML = `
+    <div class="out-title">output["${active}"] — shape [128] — one blended vector</div>
+    <div class="out-formula">${s.formula}</div>
+    <div class="out-desc">${s.desc}</div>
+  `;
+
+  const leg = document.getElementById('legend');
+  leg.innerHTML = '';
+  tokens.forEach((t, j) => {
+    if (ws[j] === 0) return;
+    const item = document.createElement('div');
+    item.className = 'leg';
+    item.innerHTML = `<div class="leg-dot" style="background:${colors[j].fill}"></div>${t}`;
+    leg.appendChild(item);
+  });
+}
+
+render();
+</script>

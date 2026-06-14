@@ -1,0 +1,130 @@
+
+<h2 class="sr-only">Embedding matrix X for the sentence 'What is the capital of France?' showing 7 token rows and 8 of 4096 dimensions, with the France token highlighted.</h2>
+
+<style>
+  .wrap { padding: 2rem 0 1.5rem; }
+  .header-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 8px; }
+  .matrix-title { font-size: 15px; font-weight: 500; color: var(--color-text-primary); font-family: var(--font-sans); }
+  .matrix-sub { font-size: 12px; color: var(--color-text-secondary); font-family: var(--font-mono); }
+  .scroll-hint { font-size: 11px; color: var(--color-text-tertiary); font-family: var(--font-sans); }
+  .tbl-wrap { overflow-x: auto; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+  table { border-collapse: collapse; width: 100%; min-width: 660px; }
+  thead tr { background: var(--color-background-secondary); }
+  th { font-family: var(--font-mono); font-size: 11px; font-weight: 500; color: var(--color-text-secondary); padding: 9px 12px; text-align: center; border-bottom: 0.5px solid var(--color-border-tertiary); white-space: nowrap; }
+  th.lh { text-align: left; min-width: 130px; font-family: var(--font-sans); }
+  td { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-primary); padding: 8px 12px; text-align: center; border-bottom: 0.5px solid var(--color-border-tertiary); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  td.lh { text-align: left; font-family: var(--font-sans); padding: 8px 14px; }
+  .tok { font-size: 13px; font-weight: 500; color: var(--color-text-primary); display: block; }
+  .idx { font-size: 11px; color: var(--color-text-tertiary); font-family: var(--font-mono); }
+  td.ellipsis { color: var(--color-text-tertiary); font-size: 13px; letter-spacing: 2px; }
+  tr.hl td { background: #EEEDFE; }
+  tr.hl td.lh .tok { color: #3C3489; }
+  tr.hl td.lh .idx { color: #7F77DD; }
+  tr.hl td { color: #534AB7; }
+  tr.hl td.ellipsis { color: #AFA9EC; }
+  tr:not(.hl):hover td { background: var(--color-background-secondary); }
+  .badge { display: inline-block; font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 20px; margin-left: 6px; background: #EEEDFE; color: #534AB7; font-family: var(--font-sans); vertical-align: middle; }
+  .footer { margin-top: 1.25rem; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .foot-card { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 14px; }
+  .foot-label { font-size: 11px; color: var(--color-text-secondary); font-family: var(--font-sans); margin-bottom: 3px; }
+  .foot-val { font-size: 13px; font-weight: 500; color: var(--color-text-primary); font-family: var(--font-mono); }
+  .legend { margin-top: 1rem; display: flex; gap: 20px; flex-wrap: wrap; }
+  .leg-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary); font-family: var(--font-sans); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+</style>
+
+<div class="wrap">
+  <div class="header-row">
+    <div>
+      <div class="matrix-title">Embedding matrix X&nbsp;&nbsp;<span class="matrix-sub">[N × d_model] = [7 × 4096]</span></div>
+    </div>
+    <div class="scroll-hint">showing dims 0–7 of 4096</div>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="lh">token</th>
+          <th>dim 0</th>
+          <th>dim 1</th>
+          <th>dim 2</th>
+          <th>dim 3</th>
+          <th>dim 4</th>
+          <th>dim 5</th>
+          <th>dim 6</th>
+          <th>dim 7</th>
+          <th>···</th>
+          <th>dim 4095</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="lh"><span class="tok">What</span><span class="idx">row 0</span></td>
+          <td>0.31</td><td>−0.12</td><td>0.58</td><td>0.04</td>
+          <td>−0.22</td><td>0.77</td><td>−0.09</td><td>0.41</td>
+          <td class="ellipsis">···</td><td>−0.03</td>
+        </tr>
+        <tr>
+          <td class="lh"><span class="tok">is</span><span class="idx">row 1</span></td>
+          <td>0.08</td><td>0.45</td><td>−0.33</td><td>0.19</td>
+          <td>0.61</td><td>−0.07</td><td>0.24</td><td>−0.38</td>
+          <td class="ellipsis">···</td><td>0.17</td>
+        </tr>
+        <tr>
+          <td class="lh"><span class="tok">the</span><span class="idx">row 2</span></td>
+          <td>0.14</td><td>−0.55</td><td>0.11</td><td>−0.28</td>
+          <td>0.39</td><td>0.02</td><td>−0.61</td><td>0.17</td>
+          <td class="ellipsis">···</td><td>0.44</td>
+        </tr>
+        <tr>
+          <td class="lh"><span class="tok">capital</span><span class="idx">row 3</span></td>
+          <td>0.72</td><td>0.18</td><td>−0.44</td><td>0.66</td>
+          <td>−0.11</td><td>0.53</td><td>0.37</td><td>−0.20</td>
+          <td class="ellipsis">···</td><td>0.29</td>
+        </tr>
+        <tr>
+          <td class="lh"><span class="tok">of</span><span class="idx">row 4</span></td>
+          <td>0.05</td><td>0.29</td><td>0.07</td><td>−0.14</td>
+          <td>0.48</td><td>−0.36</td><td>0.12</td><td>0.09</td>
+          <td class="ellipsis">···</td><td>−0.11</td>
+        </tr>
+        <tr class="hl">
+          <td class="lh"><span class="tok">France <span class="badge">focus</span></span><span class="idx">row 5</span></td>
+          <td>0.91</td><td>0.23</td><td>−0.44</td><td>0.78</td>
+          <td>0.55</td><td>−0.31</td><td>0.66</td><td>0.12</td>
+          <td class="ellipsis">···</td><td>0.37</td>
+        </tr>
+        <tr>
+          <td class="lh"><span class="tok">?</span><span class="idx">row 6</span></td>
+          <td>−0.18</td><td>0.37</td><td>0.62</td><td>−0.05</td>
+          <td>0.14</td><td>0.48</td><td>−0.27</td><td>0.33</td>
+          <td class="ellipsis">···</td><td>0.08</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    <div class="foot-card">
+      <div class="foot-label">shape</div>
+      <div class="foot-val">[7 rows × 4096 cols]</div>
+    </div>
+    <div class="foot-card">
+      <div class="foot-label">X["France"] — row 5, first 4 dims</div>
+      <div class="foot-val">[0.91, 0.23, −0.44, 0.78, …]</div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="leg-item">
+      <div class="leg-dot" style="background:#AFA9EC;"></div>
+      highlighted row — the token discussed in the article
+    </div>
+    <div class="leg-item">
+      <div class="leg-dot" style="background:var(--color-border-secondary);"></div>
+      no context encoded yet — pure lookup from embedding table
+    </div>
+  </div>
+</div>

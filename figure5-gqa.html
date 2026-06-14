@@ -1,0 +1,240 @@
+
+<h2 class="sr-only">Interactive multi-head attention diagram. Q K V split into 32 parallel heads each computing attention in 128 dimensions. Outputs concatenated to 4096 dims and projected through W_O. Click buttons to isolate each head.</h2>
+
+<style>
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+  .pulsing { animation: pulse 1.8s ease-in-out infinite; }
+  .wrap { padding: 1rem 0; }
+  .top-bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px; }
+  .title-line { font-size:13px; font-weight:500; color:var(--color-text-primary); font-family:var(--font-sans); }
+  .sub-line { font-size:11px; color:var(--color-text-secondary); font-family:var(--font-sans); margin-top:2px; }
+  .btn-row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .btn { padding:5px 13px; border-radius:20px; font-size:11px; font-family:var(--font-sans); border:0.5px solid var(--color-border-tertiary); background:var(--color-background-secondary); color:var(--color-text-secondary); cursor:pointer; transition:all .15s; }
+  .btn:hover { border-color:var(--color-border-secondary); }
+  .btn.on-purple { background:#EEEDFE; border-color:#AFA9EC; color:#3C3489; font-weight:500; }
+  .btn.on-teal   { background:#E1F5EE; border-color:#5DCAA5; color:#085041; font-weight:500; }
+  .btn.on-amber  { background:#FAEEDA; border-color:#FAC775; color:#633806; font-weight:500; }
+  .chip-row { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .chip { background:var(--color-background-secondary); border:0.5px solid var(--color-border-tertiary); border-radius:var(--border-radius-md); padding:9px 13px; font-size:12px; color:var(--color-text-secondary); font-family:var(--font-sans); flex:1; min-width:150px; line-height:1.6; }
+  .chip strong { display:block; font-size:12px; font-weight:500; color:var(--color-text-primary); margin-bottom:2px; }
+  .footer-note { margin-top:10px; font-size:11px; color:var(--color-text-tertiary); font-family:var(--font-sans); line-height:1.6; }
+</style>
+
+<div class="wrap">
+  <div class="top-bar">
+    <div>
+      <div class="title-line">Multi-Head Attention — LLaMA-3 8B</div>
+      <div class="sub-line">d_model=4096 · H=32 query heads · 8 KV heads (GQA) · d_k=128 per head</div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <span style="font-size:11px;color:var(--color-text-tertiary);font-family:var(--font-sans);align-self:center;">Isolate head:</span>
+    <button class="btn" id="btn-0" onclick="toggle(0)">Head 1 — syntax</button>
+    <button class="btn" id="btn-1" onclick="toggle(1)">Head 2 — coreference</button>
+    <button class="btn" id="btn-2" onclick="toggle(2)">Head 32 — long-range</button>
+    <button class="btn" id="btn-all" onclick="showAll()" style="margin-left:4px;">Show all</button>
+  </div>
+
+<svg width="100%" viewBox="0 0 680 560" id="svg">
+  <title>Multi-head attention mechanism for LLaMA-3 8B</title>
+  <desc>Q K V boxes at top feed into three representative attention heads (purple, teal, amber). Each head projects to 128 dims, computes causal attention, outputs 128-dim vector. All head outputs concatenate to 4096 and project through W_O.</desc>
+
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <!-- ══════════════════════════
+       INPUT ROW — Q K V
+       ══════════════════════════ -->
+
+  <g class="c-gray">
+    <rect x="40"  y="24" width="100" height="52" rx="8" stroke-width="0.5"/>
+    <text class="th" x="90"  y="44" text-anchor="middle" dominant-baseline="central">Q</text>
+    <text class="ts" x="90"  y="62" text-anchor="middle" dominant-baseline="central">[7 × 4096]</text>
+  </g>
+  <g class="c-gray">
+    <rect x="160" y="24" width="100" height="52" rx="8" stroke-width="0.5"/>
+    <text class="th" x="210" y="44" text-anchor="middle" dominant-baseline="central">K</text>
+    <text class="ts" x="210" y="62" text-anchor="middle" dominant-baseline="central">[7 × 4096]</text>
+  </g>
+  <g class="c-gray">
+    <rect x="280" y="24" width="100" height="52" rx="8" stroke-width="0.5"/>
+    <text class="th" x="330" y="44" text-anchor="middle" dominant-baseline="central">V</text>
+    <text class="ts" x="330" y="62" text-anchor="middle" dominant-baseline="central">[7 × 4096]</text>
+  </g>
+
+  <text class="ts" x="420" y="54" text-anchor="start" opacity=".4">split → 32 heads in parallel</text>
+
+  <!-- ══════════════════════════
+       FEED LINES Q K V → heads
+       ══════════════════════════ -->
+
+  <!-- Head 0 feed lines (purple) -->
+  <g id="feed-0">
+    <path fill="none" stroke="#7F77DD" stroke-width="1" marker-end="url(#a)" d="M90 76 Q90 108 96 130"/>
+    <path fill="none" stroke="#1D9E75" stroke-width="1" marker-end="url(#a)" d="M210 76 Q210 108 156 130"/>
+    <path fill="none" stroke="#D85A30" stroke-width="1" marker-end="url(#a)" d="M330 76 Q330 108 216 130"/>
+  </g>
+  <!-- Head 1 feed lines (teal) -->
+  <g id="feed-1">
+    <path fill="none" stroke="#7F77DD" stroke-width="1" marker-end="url(#a)" d="M90 76 Q90 108 316 130"/>
+    <path fill="none" stroke="#1D9E75" stroke-width="1" marker-end="url(#a)" d="M210 76 Q210 108 376 130"/>
+    <path fill="none" stroke="#D85A30" stroke-width="1" marker-end="url(#a)" d="M330 76 Q330 108 436 130"/>
+  </g>
+  <!-- Head 2 feed lines (amber) -->
+  <g id="feed-2">
+    <path fill="none" stroke="#7F77DD" stroke-width="1" marker-end="url(#a)" d="M90 76 Q90 100 530 130"/>
+    <path fill="none" stroke="#1D9E75" stroke-width="1" marker-end="url(#a)" d="M210 76 Q210 100 566 130"/>
+    <path fill="none" stroke="#D85A30" stroke-width="1" marker-end="url(#a)" d="M330 76 Q330 100 602 130"/>
+  </g>
+
+  <!-- ══════════════════════════
+       HEAD BOXES
+       ══════════════════════════ -->
+
+  <!-- Head 0 — purple -->
+  <g id="head-0">
+    <g class="c-purple">
+      <rect x="56" y="132" width="208" height="128" rx="10" stroke-width="1"/>
+      <text class="th" x="160" y="158" text-anchor="middle" dominant-baseline="central">Head 1</text>
+
+      <rect x="72"  y="170" width="176" height="26" rx="5" stroke-width="0.5" opacity=".35"/>
+      <text class="ts" x="160" y="183" text-anchor="middle" dominant-baseline="central">Q_h · K_h.T / √128  →  [7×7]</text>
+
+      <rect x="72"  y="200" width="176" height="26" rx="5" stroke-width="0.5" opacity=".35"/>
+      <text class="ts" x="160" y="213" text-anchor="middle" dominant-baseline="central">causal mask  →  softmax</text>
+
+      <rect x="72"  y="230" width="176" height="22" rx="5" stroke-width="0.5" opacity=".35"/>
+      <text class="ts" x="160" y="241" text-anchor="middle" dominant-baseline="central">weights · V_h  →  [7 × 128]</text>
+    </g>
+    <text class="ts" x="160" y="272" text-anchor="middle" opacity=".5">syntax · local patterns</text>
+    <!-- output pill -->
+    <g class="c-purple">
+      <rect x="96"  y="282" width="128" height="30" rx="14" stroke-width="0.5"/>
+      <text class="ts" x="160" y="297" text-anchor="middle" dominant-baseline="central">out_0  [7 × 128]</text>
+    </g>
+    <line x1="160" y1="312" x2="250" y2="360" stroke="#7F77DD" stroke-width="1" marker-end="url(#a)"/>
+  </g>
+
+  <!-- Head 1 — teal -->
+  <g id="head-1">
+    <g class="c-teal">
+      <rect x="284" y="132" width="208" height="128" rx="10" stroke-width="1"/>
+      <text class="th" x="388" y="158" text-anchor="middle" dominant-baseline="central">Head 2</text>
+
+      <rect x="300" y="170" width="176" height="26" rx="5" stroke-width="0.5" opacity=".35"/>
+      <text class="ts" x="388" y="183" text-anchor="middle" dominant-baseline="central">Q_h · K_h.T / √128  →  [7×7]</text>
+
+      <rect x="300" y="200" width="176" height="26" rx="5" stroke-width="0.5" opacity=".35"/>
+      <text class="ts" x="388" y="213" text-anchor="middle" dominant-baseline="central">causal mask  →  softmax</text>
+
+      <rect x="300" y="230" width="176" height="22" rx="5" stroke-width="0.5" opacity=".35"/>
+      <text class="ts" x="388" y="241" text-anchor="middle" dominant-baseline="central">weights · V_h  →  [7 × 128]</text>
+    </g>
+    <text class="ts" x="388" y="272" text-anchor="middle" opacity=".5">coreference · entity tracking</text>
+    <g class="c-teal">
+      <rect x="324" y="282" width="128" height="30" rx="14" stroke-width="0.5"/>
+      <text class="ts" x="388" y="297" text-anchor="middle" dominant-baseline="central">out_1  [7 × 128]</text>
+    </g>
+    <line x1="388" y1="312" x2="340" y2="360" stroke="#1D9E75" stroke-width="1" marker-end="url(#a)"/>
+  </g>
+
+  <!-- dots -->
+  <text class="ts" x="516" y="200" text-anchor="middle" opacity=".35">· · · 29 more · · ·</text>
+
+  <!-- Head 2 — amber -->
+  <g id="head-2">
+    <g class="c-amber">
+      <rect x="516" y="132" width="148" height="128" rx="10" stroke-width="1"/>
+      <text class="th" x="590" y="154" text-anchor="middle" dominant-baseline="central">Head 32</text>
+
+      <rect x="530" y="168" width="120" height="24" rx="5" stroke-width="0.5" opacity=".35"/>
+      <text class="ts" x="590" y="180" text-anchor="middle" dominant-baseline="central">Q_h · K_h.T / √128</text>
+
+      <rect x="530" y="196" width="120" height="24" rx="5" stroke-width="0.5" opacity=".35"/>
+      <text class="ts" x="590" y="208" text-anchor="middle" dominant-baseline="central">causal mask → softmax</text>
+
+      <rect x="530" y="224" width="120" height="28" rx="5" stroke-width="0.5" opacity=".35"/>
+      <text class="ts" x="590" y="238" text-anchor="middle" dominant-baseline="central">weights · V_h</text>
+      <text class="ts" x="590" y="250" text-anchor="middle" dominant-baseline="central">[7 × 128]</text>
+    </g>
+    <text class="ts" x="590" y="272" text-anchor="middle" opacity=".5">long-range semantics</text>
+    <g class="c-amber">
+      <rect x="526" y="282" width="128" height="30" rx="14" stroke-width="0.5"/>
+      <text class="ts" x="590" y="297" text-anchor="middle" dominant-baseline="central">out_31  [7 × 128]</text>
+    </g>
+    <line x1="590" y1="312" x2="430" y2="360" stroke="#BA7517" stroke-width="1" marker-end="url(#a)"/>
+  </g>
+
+  <!-- ══════════════════════════
+       CONCAT BOX
+       ══════════════════════════ -->
+  <g class="c-gray">
+    <rect x="164" y="362" width="352" height="52" rx="10" stroke-width="0.5"/>
+    <text class="th" x="340" y="382" text-anchor="middle" dominant-baseline="central">concat(out_0, …, out_31)</text>
+    <text class="ts" x="340" y="400" text-anchor="middle" dominant-baseline="central">[7 × 4096]   ←   32 × 128 = 4096</text>
+  </g>
+
+  <line x1="340" y1="414" x2="340" y2="446" stroke="var(--t)" stroke-width="1" opacity=".4" marker-end="url(#a)"/>
+
+  <!-- ══════════════════════════
+       W_O BOX
+       ══════════════════════════ -->
+  <g class="c-purple">
+    <rect x="164" y="448" width="352" height="56" rx="10" stroke-width="1"/>
+    <text class="th" x="340" y="468" text-anchor="middle" dominant-baseline="central">W_O  [4096 × 4096]</text>
+    <text class="ts" x="340" y="490" text-anchor="middle" dominant-baseline="central">mixes signals across all heads  →  output [7 × 4096]  →  FFN</text>
+  </g>
+
+</svg>
+
+  <div class="chip-row">
+    <div class="chip"><strong>32 heads, same step</strong>Every head runs the full Q·K·V attention in its own 128-dim subspace, in one parallel GPU operation. No head waits for another.</div>
+    <div class="chip"><strong>Causal mask in every head</strong>Each head applies its own mask before softmax. The left-to-right constraint is enforced independently inside every head.</div>
+    <div class="chip"><strong>concat restores d_model</strong>32 heads × 128 dims = 4096. The full width is restored before W_O — no information compressed.</div>
+    <div class="chip"><strong>W_O mixes across heads</strong>Without W_O the heads are isolated silos. W_O learns how to recombine syntax, coreference, and semantic signals before the FFN.</div>
+  </div>
+
+  <div class="footer-note">
+    LLaMA-3 8B uses GQA: 32 query heads but only 8 KV heads. Every group of 4 Q heads shares the same K and V projection — cutting KV cache size by 4× with negligible quality loss. Covered in full in Part 3.
+  </div>
+</div>
+
+<script>
+const colors = ['on-purple','on-teal','on-amber'];
+let active = -1;
+
+function toggle(i) {
+  active = active === i ? -1 : i;
+  render();
+}
+function showAll() {
+  active = -1;
+  render();
+}
+
+function render() {
+  ['btn-0','btn-1','btn-2'].forEach((id,i) => {
+    const b = document.getElementById(id);
+    b.className = 'btn' + (active === i ? ' ' + colors[i] : '');
+  });
+  document.getElementById('btn-all').className = 'btn' + (active === -1 ? ' on-purple' : '');
+
+  for (let i = 0; i < 3; i++) {
+    const head = document.getElementById('head-' + i);
+    const feed = document.getElementById('feed-' + i);
+    const dim  = active === -1 || active === i;
+    head.style.opacity = dim ? '1' : '0.1';
+    feed.style.opacity = dim ? '1' : '0.08';
+    if (active === i) {
+      head.classList.add('pulsing');
+    } else {
+      head.classList.remove('pulsing');
+    }
+  }
+}
+render();
+</script>

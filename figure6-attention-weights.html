@@ -1,0 +1,135 @@
+
+<h2 class="sr-only">Interactive attention weight visualizer. Click any token to see its attention scores against all other tokens it can attend to, with causal masking applied. Shows both France and question mark attention patterns.</h2>
+
+<style>
+  * { box-sizing: border-box; }
+  .wrap { padding: 1rem 0; font-family: var(--font-sans); }
+  .label { font-size: 11px; color: var(--color-text-tertiary); margin-bottom: 8px; }
+  .tok-row { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tok { min-width: 68px; height: 42px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 0.5px solid var(--color-border-tertiary); background: var(--color-background-secondary); transition: all .15s; padding: 0 8px; }
+  .tok:hover { border-color: var(--color-border-secondary); }
+  .tok.active { background: #EEEDFE; border: 1.5px solid #7F77DD; }
+  .tok.active .tname { color: #3C3489; font-weight: 500; }
+  .tok.active .tidx { color: #7F77DD; }
+  .tname { font-size: 13px; color: var(--color-text-primary); }
+  .tidx { font-size: 10px; color: var(--color-text-tertiary); margin-top: 1px; }
+  .divider { height: 0.5px; background: var(--color-border-tertiary); margin: 14px 0; }
+  .scores-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .score-row { display: flex; align-items: center; gap: 10px; }
+  .score-tok { width: 58px; font-size: 12px; color: var(--color-text-secondary); text-align: right; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 28px; background: var(--color-background-secondary); border-radius: 6px; overflow: hidden; border: 0.5px solid var(--color-border-tertiary); position: relative; }
+  .bar-fill { height: 100%; border-radius: 6px; transition: width .35s cubic-bezier(.4,0,.2,1); display: flex; align-items: center; padding-left: 8px; }
+  .bar-val { font-size: 11px; font-family: var(--font-mono); font-weight: 500; white-space: nowrap; }
+  .masked-row .bar-track { background: #FAECE7; border-color: #F0997B; }
+  .masked-label { font-size: 11px; color: #993C1D; font-family: var(--font-mono); padding-left: 10px; }
+  .score-note { font-size: 11px; color: var(--color-text-tertiary); margin-left: 4px; flex-shrink: 0; max-width: 180px; }
+  .summary-box { margin-top: 14px; padding: 10px 14px; border-radius: 8px; background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); font-size: 12px; color: var(--color-text-secondary); line-height: 1.7; }
+  .summary-box strong { color: var(--color-text-primary); font-weight: 500; }
+  .legend { display: flex; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+  .leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--color-text-secondary); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+</style>
+
+<div class="wrap">
+  <div class="label">click a token to see its attention weights after causal masking + softmax</div>
+  <div class="tok-row" id="tok-row"></div>
+  <div class="divider"></div>
+  <div class="label">attention weights — <span id="query-label">France</span> attending to each token</div>
+  <div class="scores-wrap" id="scores"></div>
+  <div class="summary-box" id="summary"></div>
+  <div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:#7F77DD"></div>high attention (dominant)</div>
+    <div class="leg"><div class="leg-dot" style="background:#AFA9EC"></div>medium attention</div>
+    <div class="leg"><div class="leg-dot" style="background:#D3D1C7"></div>low attention</div>
+    <div class="leg"><div class="leg-dot" style="background:#F0997B"></div>masked — causal block</div>
+  </div>
+</div>
+
+<script>
+const tokens = ['What','is','the','capital','of','France','?'];
+
+const data = {
+  'What':    { weights: [0.45, null, null, null, null, null, null], note: ['"What" is the first token — it can only attend to itself.', '', '', '', '', '', ''] },
+  'is':      { weights: [0.38, 0.62, null, null, null, null, null], note: ['', '', '', '', '', '', ''] },
+  'the':     { weights: [0.11, 0.14, 0.43, null, null, null, null], note: ['', '', '', '', '', '', ''] },
+  'capital': { weights: [0.06, 0.07, 0.09, 0.50, null, null, null], note: ['', '', '', '"capital" attends mostly to itself', '', '', ''] },
+  'of':      { weights: [0.07, 0.08, 0.10, 0.44, 0.31, null, null], note: ['', '', '', '', '', '', ''] },
+  'France':  { weights: [0.02, 0.03, 0.04, 0.72, 0.07, 0.12, null], note: ['', '', '', '← dominant — pulled toward capital', '', '← attends to itself', '← causal mask'] },
+  '?':       { weights: [0.05, 0.03, 0.04, 0.38, 0.06, 0.41, 0.03], note: ['', '', '', '← core concept being queried', '', '← subject of the question', ''] },
+};
+
+const summaries = {
+  'What':    '<strong>What</strong> — position 0, first token. Can only attend to itself. Its Q scores against no other token yet.',
+  'is':      '<strong>is</strong> — attends to "What" and itself. Linking the question word to the verb.',
+  'the':     '<strong>the</strong> — begins to see structure. "capital" is masked, so it attends to the article context only.',
+  'capital': '<strong>capital</strong> — attends strongly to itself (0.50). "France" and "?" are masked. It cannot yet know what capital it is being asked about.',
+  'of':      '<strong>of</strong> — attends to "capital" (0.44) and itself (0.31). The preposition connects to its head noun.',
+  'France':  '<strong>France</strong> (token 5) — 72% of attention on "capital." "?" is masked — causal block enforced. France already knows it is a capital-related concept before the last layer fires.',
+  '?':       '<strong>?</strong> (token 6) — sees all 7 tokens. 79% of weight on "capital" + "France" combined. These two tokens carry everything needed to predict "Paris."',
+};
+
+function getColor(w) {
+  if (w === null) return null;
+  if (w >= 0.40) return { fill: '#7F77DD', text: '#3C3489' };
+  if (w >= 0.20) return { fill: '#AFA9EC', text: '#3C3489' };
+  if (w >= 0.08) return { fill: '#D3D1C7', text: '#444441' };
+  return { fill: '#E8E6DF', text: '#5F5E5A' };
+}
+
+let active = 'France';
+
+function render() {
+  document.getElementById('query-label').textContent = active;
+
+  const tokRow = document.getElementById('tok-row');
+  tokRow.innerHTML = '';
+  tokens.forEach(t => {
+    const el = document.createElement('div');
+    el.className = 'tok' + (t === active ? ' active' : '');
+    el.innerHTML = `<span class="tname">${t}</span><span class="tidx">pos ${tokens.indexOf(t)}</span>`;
+    el.onclick = () => { active = t; render(); };
+    tokRow.appendChild(el);
+  });
+
+  const scoresEl = document.getElementById('scores');
+  scoresEl.innerHTML = '';
+  const d = data[active];
+
+  tokens.forEach((t, j) => {
+    const w = d.weights[j];
+    const note = d.note[j];
+    const row = document.createElement('div');
+    row.className = 'score-row' + (w === null ? ' masked-row' : '');
+
+    const tokLabel = document.createElement('div');
+    tokLabel.className = 'score-tok';
+    tokLabel.textContent = t;
+    row.appendChild(tokLabel);
+
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+
+    if (w === null) {
+      track.innerHTML = `<span class="masked-label">masked  →  -∞  →  0</span>`;
+    } else {
+      const pct = Math.round(w * 100);
+      const col = getColor(w);
+      track.innerHTML = `<div class="bar-fill" style="width:${Math.max(pct,4)}%;background:${col.fill}"><span class="bar-val" style="color:${col.text}">${w.toFixed(2)}</span></div>`;
+    }
+    row.appendChild(track);
+
+    if (note) {
+      const noteEl = document.createElement('div');
+      noteEl.className = 'score-note';
+      noteEl.textContent = note;
+      row.appendChild(noteEl);
+    }
+
+    scoresEl.appendChild(row);
+  });
+
+  document.getElementById('summary').innerHTML = summaries[active];
+}
+
+render();
+</script>
